@@ -1,0 +1,68 @@
+@startuml
+
+class Employee {
+    +int Id
+    +string Name
+    +ToString() string
+}
+
+class EmployeeByIdComparer {
+    +Compare(Employee x, Employee y) int
+}
+
+class EmployeeByNameComparer {
+    +Compare(Employee x, Employee y) int
+}
+
+class EmployeeRunner {
+    +Run() void
+}
+
+interface "IComparer<Employee>" as IComparerEmployee
+
+IComparerEmployee <|.. EmployeeByIdComparer
+IComparerEmployee <|.. EmployeeByNameComparer
+
+EmployeeRunner ..> Employee
+EmployeeRunner ..> EmployeeByIdComparer
+EmployeeRunner ..> EmployeeByNameComparer
+
+interface ILogImporter {
+    +GetLogs() List~LogEntry~
+}
+
+class FileLogImporter {
+    +GetLogs() List~LogEntry~
+}
+
+class SystemLogImporter {
+    +GetLogs() List~LogEntry~
+}
+
+class LogProcessor {
+    -ILogImporter _logImporter
+    +LogProcessor(ILogImporter)
+    +ProcessLogs() void
+}
+
+class LogEntry {
+    +string Message
+    +DateTime Date
+    +LogSeverity Severity
+    +CompareTo(object) int
+}
+
+enum LogSeverity {
+    Debug
+    Info
+    Warning
+    Error
+    Critical
+}
+
+ILogImporter <|.. FileLogImporter
+ILogImporter <|.. SystemLogImporter
+LogProcessor --> ILogImporter
+ILogImporter ..> LogEntry
+
+@enduml

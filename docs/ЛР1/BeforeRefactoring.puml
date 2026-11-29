@@ -1,0 +1,22 @@
+@startuml
+title До рефакторинга — God Object
+
+class LogProcessingModule {
+    - configuration
+    - databaseConnection
+    + ProcessLogs()
+    - ReadConfiguration()
+    - ReadLog()
+    - ParseLog()
+    - FilterLog()
+    - FormatLog()
+    - SelectSink()
+    - WriteLog()
+}
+
+LogProcessingModule --> "Файл / источник" : читает
+LogProcessingModule --> "Конфигурация" : загружает
+LogProcessingModule --> "База данных" : подключается
+LogProcessingModule --> "Приёмники" : выбирает через switch
+
+@enduml

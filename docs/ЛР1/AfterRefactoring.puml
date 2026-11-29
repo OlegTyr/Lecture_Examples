@@ -1,0 +1,80 @@
+@startuml
+title После рефакторинга — LogHub
+
+package Models {
+    class MetricRecord {
+        + Name : string
+        + Value : double
+        + Timestamp : DateTime
+    }
+}
+
+package Sources {
+    class PrometheusFileSource {
+        + ReadLines(path) : IEnumerable<string>
+    }
+}
+
+package Parsing {
+    class PrometheusParser {
+        + Parse(line) : MetricRecord
+    }
+}
+
+package Filtering {
+    class MetricFilter {
+        + IsAllowed(metric) : bool
+    }
+}
+
+package Formatting {
+    class MetricFormatter {
+        + ToPrometheusText(metric) : string
+    }
+}
+
+package Processing {
+    class MetricProcessor {
+        - parser : PrometheusParser
+        - filter : MetricFilter
+        - aggregator : MetricWindowAggregator
+        - sinks : IReadOnlyCollection<IMetricSink>
+        + ProcessLines(lines)
+    }
+
+    class MetricWindowAggregator {
+        + Aggregate(metrics) : IEnumerable<MetricRecord>
+    }
+}
+
+package Sinks {
+    interface IMetricSink {
+        + Write(metric)
+    }
+
+    class ConsoleMetricSink {
+        + Write(metric)
+    }
+
+    class InMemoryMetricSink {
+        + Write(metric)
+    }
+}
+
+PrometheusFileSource --> MetricProcessor : передаёт строки
+MetricProcessor --> PrometheusParser
+MetricProcessor --> MetricFilter
+MetricProcessor --> MetricWindowAggregator
+MetricProcessor --> IMetricSink
+
+ConsoleMetricSink ..|> IMetricSink
+InMemoryMetricSink ..|> IMetricSink
+
+PrometheusParser --> MetricRecord
+MetricFilter --> MetricRecord
+MetricWindowAggregator --> MetricRecord
+IMetricSink --> MetricRecord
+MetricFormatter --> MetricRecord
+ConsoleMetricSink --> MetricFormatter
+
+@enduml

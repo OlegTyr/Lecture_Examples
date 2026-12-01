@@ -1,34 +1,45 @@
-﻿using LogHub.Filtering;
+﻿using Microsoft.Extensions.DependencyInjection;
+using LogHub;
+using LogHub.Filtering;
 using LogHub.Formatting;
 using LogHub.Parsing;
-using LogHub.Processing;
+using LogHub.Reading;
 using LogHub.Sinks;
-using LogHub.Sources;
 
-if (args.Length == 0)
+var services = new ServiceCollection();
+var profilePath = Path.Combine(AppContext.BaseDirectory, "profile.txt");
+
+var profile = File.Exists(profilePath)
+    ? File.ReadAllText(profilePath).Trim().ToLowerInvariant()
+    : "console";
+
+var formatter = new PlainTextFormatter();
+var memorySink = new InMemoryLogSink();
+
+ILogSink outputSink = profile switch
 {
-    Console.WriteLine("Укажите путь к файлу метрик Prometheus.");
-    return;
-}
+    "console" => new ConsoleLogSink(formatter),
+    "file" => new FileLogSink("logs.txt", formatter),
+    _ => throw new InvalidOperationException(
+        $"Неизвестный профиль: {profile}")
+};
 
-var source = new PrometheusFileSource();
-var parser = new PrometheusParser();
-var filter = new MetricFilter();
-var formatter = new MetricFormatter();
+services.AddSingleton<LogFileReader>();
+services.AddSingleton<ApacheLogParser>();
+services.AddSingleton<SeverityFilter>(_ => new SeverityFilter(200));
+services.AddSingleton(formatter);
+services.AddSingleton(memorySink);
+services.AddSingleton<ILogSink>(memorySink);
+services.AddSingleton<ILogSink>(outputSink);
+services.AddSingleton<LogProcessor>();
 
-var consoleSink = new ConsoleMetricSink(formatter);
-var memorySink = new InMemoryMetricSink();
+using var provider = services.BuildServiceProvider();
 
-var aggregator = new MetricWindowAggregator(TimeSpan.FromMinutes(1));
+var processor = provider.GetRequiredService<LogProcessor>();
 
-var processor = new MetricProcessor(
-    parser,
-    filter,
-    aggregator,
-    new IMetricSink[] { consoleSink, memorySink });
+var inputFile = args.Length > 0 ? args[0] : "access.log";
+var result = processor.Process(inputFile);
 
-processor.ProcessLines(source.ReadLines(args[0]));
-
-Console.WriteLine($"Обработано: {processor.Written}");
-Console.WriteLine($"Пропущено: {processor.Skipped}");
-Console.WriteLine($"В памяти: {memorySink.Records.Count}");
+Console.WriteLine($"Записано: {result.Written}");
+Console.WriteLine($"Пропущено: {result.Skipped}");
+Console.WriteLine($"В памяти сохранено: {memorySink.Records.Count}");
